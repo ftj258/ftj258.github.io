@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OnVUE Stuck at 83%? Video Streaming Check &amp; Port 1935 Fix</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+<meta property="og:type" content="article">
+<meta property="og:title" content="OnVUE Stuck at 83%? The Video Streaming Check and Port 1935">
+<meta property="og:description" content="Why OnVUE's system test fails at 83%, how to prove it's a blocked RTMP port, and what to do about it.">
+<meta property="og:url" content="https://ftj258.github.io/guides/onvue-83-video-streaming-fix.html">
+<meta property="og:image" content="https://ftj258.github.io/guides/images/onvue-83-error.png">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <span><a href="../index.html" style="color:inherit;text-decoration:none;">F. JOHRA / DFIR</a></span>
+    <nav>
+      <a href="../index.html#about">About</a>
+      <a href="../index.html#experience">Experience</a>
+      <a href="../index.html#projects">Projects</a>
+      <a href="../labs.html">Labs</a>
+      <a href="../index.html#education">Education</a>
+      <a href="../blog/">Blog</a>
+      <a href="../guides/" aria-current="page" style="color:var(--accent-text);">Guides</a>
+      <a href="../index.html#contact">Contact</a>
+    </nav>
+  </div>
+</div>
+
+<div class="wrap">
+  <article class="post" style="padding-top:36px;">
+    <p class="eyebrow"><a href="./" style="color:inherit;text-decoration:none;">Guides</a> &middot; Exam setup</p>
+    <h1>OnVUE Stuck at 83%? The Video Streaming Check, Port 1935, and Why It Might Not Be Your Computer</h1>
+    <div class="post-meta">December 2026 &middot; Troubleshooting &middot; Pearson VUE OnVUE</div>
+
+    <p><em>A troubleshooting story and a checklist for anyone failing Pearson VUE's OnVUE system test.</em></p>
+
+    <h2>The part nobody warns you about</h2>
+    <p>After years of dreading certification exams, I finally gathered up the courage to schedule my CompTIA CySA+. I have a day job on weekdays, so I decided to test remotely, on my own time and in my own space, where I could actually concentrate. I'm not a test-taker by nature. Honestly, I'd rather go do a four-year degree all over again. A master's in digital forensics, postgraduate research, eight years in the field, and I <em>still</em> dreaded this exam. Absurd, I know. But that's just me.</p>
+    <p>So I registered on Pearson OnVUE, paid out of pocket, and did every step needed to sit for the exam, or so I thought. Because the hardest part wasn't buying the exam or worrying about the test itself. It was passing the <strong>system test</strong> in the OnVUE app. Anyone who's taken an exam online, remotely, knows exactly what I'm talking about.</p>
+    <p>I was on my HP Spectre. Downloaded the app, put in the code it gave me, started the system test. Microphone, speaker, camera: everything passed. Clicked next, it said "Setting up your exam," then checked for open apps and flagged a Microsoft Edge process. I opened Task Manager, killed it, and was able to proceed. Then came the screen that gave me trouble: <strong>Video Streaming test, stuck at 83%.</strong> And no matter how many times I tried, it failed right there, every single time. I did every step in OnVUE's own troubleshooting guide. Deleted the app, refreshed the code more times than I can count. Searched online and tried every solution I found. No luck.</p>
+    <figure style="max-width:560px;margin:18px auto;">
+      <img src="images/onvue-83-error.png" alt="OnVUE video stream issues detected, system test stuck at 83 percent">
+      <figcaption>The wall: the video streaming check, stuck at 83%.</figcaption>
+    </figure>
+
+    <h2>What's actually happening at 83%</h2>
+    <p>OnVUE's video streaming check uses WebRTC to reach Pearson's streaming service at <code>*.*.cloud.wowza.com</code>, and it needs TCP ports <strong>80, 443, and 1935</strong> open outbound. Port <strong>1935</strong> is RTMP, the streaming port that restrictive networks love to block. When your machine can't reach Wowza over the port it wants, you get the wall at 83%.</p>
+
+    <h2>First, rule out <em>your</em> machine (the stuff that fixes most people)</h2>
+    <p>Here's the honest part: my problem turned out to be the network, but plenty of people get stuck at 83% for reasons sitting right on their own computer. So go through these first. One of them might be <em>your</em> answer even though it wasn't mine.</p>
+    <ul>
+      <li><strong>Close background apps:</strong> browsers, meeting apps, anything using your camera or network. OnVUE flags open processes; I had to kill an Edge process in Task Manager just to get past that step.</li>
+      <li><strong>VPNs, remove them properly.</strong> I had Surfshark from back in 2024, no subscription, completely forgotten, and it was <em>still</em> running. Uninstalling the app isn't always enough. The leftover network adapter is the real troublemaker. I ended up disabling the <code>OpenVPN Data Channel Offload for Surfshark</code> adapter.</li>
+      <li><strong>Virtual network adapters</strong> from VMware or VirtualBox. I disabled <code>VMware Network Adapter VMnet1</code> and <code>VMnet8</code> and stopped the VMware services. (If you run labs: remember to turn these back on afterward, or your VMs won't connect.)</li>
+      <li><strong>Windows Defender Firewall:</strong> allow OnVUE through it. A lot of people fix this exact 83% error right here; OnVUE then pops up asking for network access, and the test passes.</li>
+      <li><strong>Disable IPv6</strong> on your Wi-Fi adapter: <code>Disable-NetAdapterBinding -Name "Wi-Fi" -ComponentID ms_tcpip6</code>. And if you're really digging, the usual stack resets: <code>netsh winsock reset</code>, <code>netsh int ip reset</code>.</li>
+      <li><strong>Update your Wi-Fi / network adapter driver.</strong> An outdated adapter driver can break streaming on its own, so this is a genuine fix for some people. It just wasn't mine.</li>
+    </ul>
+    <p>One warning from all my trial and error: I also went into the Wi-Fi adapter's <em>Advanced</em> settings (Device Manager &gt; your Wi-Fi adapter &gt; Properties &gt; Advanced) and started changing things. I switched the <strong>802.11ax (Wi-Fi 6)</strong> mode over to <strong>802.11ac (Wi-Fi 5)</strong>, and set the <strong>Channel Width</strong> (the "802.11 Channel Width / Bandwidth" option) to <strong>20 MHz only</strong>. That last one killed my internet connection entirely. None of it helped, so don't go down that road, and if you touch any adapter options, change them back.</p>
+
+    <h2>Then, prove whether it's the network (the fun part)</h2>
+    <p>None of that moved my 83%. So I stopped guessing and tested the actual connection. In PowerShell, on the HP:</p>
+    <pre><code>Test-NetConnection cloud.wowza.com -Port 443
+Test-NetConnection cloud.wowza.com -Port 80
+Test-NetConnection cloud.wowza.com -Port 1935</code></pre>
+    <figure style="max-width:520px;margin:18px auto;">
+      <img src="images/wowza-testnetconnection.png" alt="Test-NetConnection to cloud.wowza.com: ports 443 and 80 succeed, port 1935 fails">
+      <figcaption>443 and 80 connect. 1935 fails flat. Only RTMP is walled off.</figcaption>
+    </figure>
+    <p><strong>443 and 80 connected. 1935 failed flat</strong>, to every Wowza IP. So general streaming reachability was fine. Only the RTMP port was walled off.</p>
+    <p>But was it Wowza specifically, or the port itself? I tested another service that uses 1935, Twitch's RTMP ingest:</p>
+    <pre><code>Test-NetConnection twitch.tv -Port 1935</code></pre>
+    <figure style="max-width:520px;margin:18px auto;">
+      <img src="images/twitch-1935.png" alt="Test-NetConnection to twitch.tv port 1935: ping succeeds but TCP test fails">
+      <figcaption>Twitch's 1935 fails too, even though the ping succeeds. It's the port, not the host.</figcaption>
+    </figure>
+    <p>The ping reached Twitch just fine, but <strong>1935 failed there too.</strong> That settled it: outbound <strong>TCP 1935 is blocked on my network</strong>, period. Not a Wowza problem, and not a "my computer" problem.</p>
+
+    <h2>When it's the router or the ISP (my case)</h2>
+    <p>My family logged into the router so I could look at the firewall rules. There was no way to add a rule for port 1935; the router only does inbound port forwarding, not outbound. The one setting that might have helped, dropping the firewall filtering to "minimum," my family wouldn't allow. And when I ran the test on mobile-data tethering instead, it got <em>through</em> (just a little laggy), which told me the home line was the thing blocking me.</p>
+    <p>To be sure it was the network and not my own router, I traced the route to Wowza on both ports. On <strong>443</strong> it ran the whole way to Wowza's server. On <strong>1935</strong> it cleared my router, reached Verizon's network, and died: every hop after that timed out, and it never arrived. Same path, same Verizon hops, but 443 sailed through and 1935 hit a wall inside Verizon. So it wasn't my computer and it wasn't my router. It was <strong>Verizon FiOS filtering outbound 1935</strong>, confirmed, not guessed.</p>
+    <figure style="max-width:560px;margin:18px auto;">
+      <img src="images/traceroute.png" alt="nmap traceroute: port 443 completes to Wowza while port 1935 dies inside Verizon's network">
+      <figcaption>443 runs all the way to Wowza. 1935 dies inside Verizon's network.</figcaption>
+    </figure>
+    <p>And one more proof my machine was fine: that same HP <strong>passed the test on USB mobile-data tethering</strong> (just a little laggy). Same laptop, same OnVUE, same settings, different network, and it sailed through. The only thing that ever stopped it was the home line.</p>
+
+    <h2>The twist: a Mac passed on the same network</h2>
+    <p>Here's the part that should bug you like it bugged me: a MacBook on the <strong>same Wi-Fi passed.</strong> If 1935 is blocked for the whole line, how?</p>
+    <p>First, let me close the obvious door: this was <strong>not</strong> a "Windows wasn't set up right" problem. I had already allowed OnVUE through Windows Defender Firewall and everything else it asked for, and cleaned the machine down (VPN, VMware adapters, IPv6, all gone). And as I said, that same HP passed on mobile-data tethering. Same laptop, same settings, just a different network. So my device was fine. The home line's 1935 block was the only thing killing it.</p>
+    <p>So why did the Mac pass on that same blocked network when Windows didn't? I honestly couldn't crack it. Best fit: OnVUE on the Mac got the stream through without needing 1935, while OnVUE on Windows couldn't. I can't prove the why, because the app and code are gone after the exam. What I know for sure: my laptop was healthy, Verizon's 1935 block was the villain, and a different network or a different machine got me through.</p>
+
+    <h2>What I actually did, and what you should do</h2>
+    <p>In the end, I took the exam on the borrowed MacBook. And honestly, that's my advice. If the quick fixes above don't work for you, just choose another device or another network. That's the safe option, the one I took. When you already have the pressure of taking the test, you don't need another extra stress on top of it.</p>
+    <p>Which is the real takeaway: <strong>run the OnVUE system test at the very beginning, the day you register. Don't wait till the last minute.</strong> You do not want to find out on exam day, or 30 minutes before, that your system isn't eligible for the test. Give yourself the room to grab another machine or network if you need to.</p>
+    <p>Good luck. The hard part, the studying, you've already done. Don't let a port number stand between you and your exam!</p>
+  </article>
+
+  <footer>
+    <div class="footer-stamp">
+      <span>F. JOHRA / DFIR</span>
+      <a href="./">All guides</a>
+    </div>
+  </footer>
+</div>
+</body>
+</html>
